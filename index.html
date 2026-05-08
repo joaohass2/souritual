@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Passarinho</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #111;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: 'Segoe UI', sans-serif;
+    }
+
+    #game {
+      position: relative;
+      width: 800px;
+      height: 500px;
+      background: linear-gradient(180deg, #87ceeb 0%, #b8e4ff 65%, #6dcc6d 65%, #5cb85c 100%);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 0 40px #0008;
+      outline: none;
+    }
+
+    /* Sol */
+    #game::before {
+      content: '';
+      position: absolute;
+      top: 30px; right: 60px;
+      width: 60px; height: 60px;
+      background: #ffe066;
+      border-radius: 50%;
+      box-shadow: 0 0 40px 10px #ffec8077;
+    }
+
+    /* Chão */
+    .ground-line {
+      position: absolute;
+      bottom: 0;
+      width: 100%;
+      height: 175px;
+      pointer-events: none;
+    }
+
+    /* HUD */
+    #hud {
+      position: absolute;
+      top: 10px; left: 14px;
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      z-index: 20;
+      pointer-events: none;
+    }
+    #score-box {
+      background: #0005;
+      color: #fff;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      letter-spacing: 1px;
+    }
+    #lives-box {
+      font-size: 1.2rem;
+      filter: drop-shadow(0 1px 2px #000a);
+    }
+
+    /* Nuvens */
+    .cloud {
+      position: absolute;
+      background: white;
+      border-radius: 50px;
+      opacity: 0.85;
+      pointer-events: none;
+    }
+    .cloud::before, .cloud::after {
+      content: '';
+      position: absolute;
+      background: white;
+      border-radius: 50%;
+    }
+
+    /* Passarinho (elemento) */
+    #bird {
+      position: absolute;
+      width: 64px;
+      height: 52px;
+      z-index: 10;
+      transition: transform 0.08s;
+    }
+    #bird svg { width: 100%; height: 100%; overflow: visible; }
+
+    /* Minhoca */
+    .worm {
+      position: absolute;
+      z-index: 8;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+    }
+    .worm svg { overflow: visible; }
+
+    /* Overlay telas */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #000a;
+      z-index: 30;
+      color: white;
+      gap: 14px;
+      border-radius: 12px;
+    }
+    .overlay h1 { font-size: 2.2rem; font-weight: 800; }
+    .overlay p  { font-size: 1rem; opacity: 0.8; }
+    .overlay .big { font-size: 3rem; }
+
+    .btn {
+      margin-top: 6px;
+      padding: 10px 32px;
+      border: none;
+      border-radius: 30px;
+      background: #f5c542;
+      color: #333;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s, box-shadow 0.1s;
+      box-shadow: 0 4px 12px #0005;
+    }
+    .btn:hover { transform: scale(1.06); box-shadow: 0 6px 18px #0006; }
+
+    /* Flash de dano */
+    #flash {
+      position: absolute;
+      inset: 0;
+      background: red;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 25;
+      border-radius: 12px;
+      transition: opacity 0.05s;
+    }
+
+    /* Partículas de pena */
+    .feather {
+      position: absolute;
+      font-size: 16px;
+      pointer-events: none;
+      z-index: 15;
+      animation: feather-fall 0.9s ease-out forwards;
+    }
+    @keyframes feather-fall {
+      0%   { opacity: 1; transform: translate(0,0) rotate(0deg); }
+      100% { opacity: 0; transform: translate(var(--dx), 60px) rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+
+<div id="game" tabindex="0">
+  <div id="flash"></div>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div id="score-box">PONTOS: <span id="score">0</span></div>
+    <div id="lives-box" id="lives-box"></div>
+  </div>
+
+  <!-- Nuvens decorativas geradas via JS -->
+
+  <!-- Passarinho -->
+  <div id="bird">
+    <svg viewBox="0 0 64 52" xmlns="http://www.w3.org/2000/svg">
+      <!-- cauda -->
+      <ellipse cx="8" cy="38" rx="12" ry="7" fill="#c98b2e" transform="rotate(-20 8 38)"/>
+      <!-- asa -->
+      <ellipse id="wing" cx="22" cy="34" rx="20" ry="11" fill="#d4973a"/>
+      <!-- corpo -->
+      <ellipse cx="36" cy="34" rx="18" ry="14" fill="#e8b84b"/>
+      <!-- barriga -->
+      <ellipse cx="36" cy="37" rx="12" ry="10" fill="#f5d98a"/>
+      <!-- cabeça -->
+      <circle cx="52" cy="22" r="14" fill="#e8b84b"/>
+      <!-- olho -->
+      <circle cx="57" cy="18" r="4" fill="#1a1a1a"/>
+      <circle cx="58" cy="17" r="1.5" fill="white"/>
+      <!-- bico -->
+      <polygon points="64,22 72,20 64,26" fill="#f08c00"/>
+    </svg>
+  </div>
+
+  <!-- Tela inicial -->
+  <div class="overlay" id="screen-start">
+    <div class="big">🐦</div>
+    <h1>Passarinho</h1>
+    <p>Use as <strong>setas do teclado</strong> para desviar das minhocas!</p>
+    <p style="font-size:0.8rem;opacity:0.55">3 vidas • minhocas ficam mais rápidas com o tempo</p>
+    <button class="btn" id="btn-start">Jogar</button>
+  </div>
+
+  <!-- Tela de game over -->
+  <div class="overlay" id="screen-over" style="display:none">
+    <div class="big">💀</div>
+    <h1>Game Over</h1>
+    <p>Pontuação: <strong id="final-score">0</strong></p>
+    <button class="btn" id="btn-restart">Jogar de novo</button>
+  </div>
+</div>
+
+<script>
+const game       = document.getElementById('game');
+const birdEl     = document.getElementById('bird');
+const wingEl     = document.getElementById('wing');
+const scoreEl    = document.getElementById('score');
+const livesEl    = document.getElementById('lives-box');
+const flashEl    = document.getElementById('flash');
+const screenStart = document.getElementById('screen-start');
+const screenOver  = document.getElementById('screen-over');
+const finalScoreEl= document.getElementById('final-score');
+
+const GW = 800, GH = 500;
+const GROUND_Y = GH * 0.65;  // topo da grama
+const BIRD_W = 64, BIRD_H = 52;
+const SPEED = 4;
+
+let bird, keys, worms, score, lives, invincible, running;
+let animId, scoreInterval, spawnTimeout;
+let clouds = [];
+
+// ── Nuvens decorativas ──────────────────────────────────────────
+function makeClouds() {
+  document.querySelectorAll('.cloud').forEach(c => c.remove());
+  const defs = [
+    { w:110, h:38, top:60,  left:80,  bw:55, bh:55, aw:38, ah:38 },
+    { w:80,  h:28, top:110, left:320, bw:40, bh:40, aw:28, ah:28 },
+    { w:130, h:42, top:40,  left:560, bw:65, bh:65, aw:45, ah:45 },
+  ];
+  defs.forEach(d => {
+    const c = document.createElement('div');
+    c.className = 'cloud';
+    Object.assign(c.style, {
+      width: d.w+'px', height: d.h+'px',
+      top: d.top+'px', left: d.left+'px',
+    });
+    c.style.setProperty('--bw', d.bw+'px');
+    c.style.setProperty('--bh', d.bh+'px');
+    const style = document.createElement('style');
+    // use inline pseudo via wrapper
+    game.appendChild(c);
+  });
+}
+
+// ── Init ─────────────────────────────────────────────────────────
+function init() {
+  // limpa minhocas
+  document.querySelectorAll('.worm').forEach(w => w.remove());
+  document.querySelectorAll('.feather').forEach(f => f.remove());
+
+  bird = { x: 80, y: 200, vy: 0 };
+  keys = {};
+  worms = [];
+  score = 0;
+  lives = 3;
+  invincible = false;
+  running = false;
+
+  birdEl.style.left = bird.x + 'px';
+  birdEl.style.top  = bird.y + 'px';
+  birdEl.style.opacity = '1';
+
+  updateHUD();
+  makeClouds();
+}
+
+function updateHUD() {
+  scoreEl.textContent = score;
+  livesEl.textContent = '❤️'.repeat(lives);
+}
+
+// ── Minhoca SVG ──────────────────────────────────────────────────
+function wormSVG(dir) {
+  // dir: 'left' (vai pra esquerda) | 'right' (vai pra direita)
+  const flip = dir === 'right' ? 'scale(-1,1) translate(-60,0)' : '';
+  return `<svg width="60" height="28" viewBox="0 0 60 28">
+    <g transform="${flip}">
+      <!-- segmentos -->
+      <ellipse cx="50" cy="18" rx="10" ry="9" fill="#8bc34a"/>
+      <ellipse cx="38" cy="20" rx="10" ry="8" fill="#7cb342"/>
+      <ellipse cx="26" cy="20" rx="10" ry="8" fill="#8bc34a"/>
+      <ellipse cx="14" cy="18" rx="10" ry="9" fill="#7cb342"/>
+      <!-- cabeça -->
+      <circle cx="6" cy="16" r="10" fill="#558b2f"/>
+      <!-- olho -->
+      <circle cx="3" cy="12" r="3" fill="white"/>
+      <circle cx="2.5" cy="11.5" r="1.5" fill="#222"/>
+      <!-- antenas -->
+      <line x1="4" y1="7" x2="0" y2="1" stroke="#558b2f" stroke-width="1.5" stroke-linecap="round"/>
+      <line x1="8" y1="6" x2="10" y2="1" stroke="#558b2f" stroke-width="1.5" stroke-linecap="round"/>
+      <circle cx="0" cy="1" r="2" fill="#558b2f"/>
+      <circle cx="10" cy="1" r="2" fill="#558b2f"/>
+    </g>
+  </svg>`;
+}
+
+// ── Spawn de minhocas ─────────────────────────────────────────────
+function spawnWorm() {
+  if (!running) return;
+
+  const fromRight = Math.random() < 0.5;
+  const dir = fromRight ? 'left' : 'right';
+
+  // posição y: pode voar (céu) ou ficar no chão
+  const flying = Math.random() < 0.45;
+  const minY = flying ? 30 : GROUND_Y - 28;
+  const maxY = flying ? GROUND_Y - 60 : GROUND_Y - 28;
+  const y = minY + Math.random() * (maxY - minY);
+
+  const speed = (2 + score * 0.012) * (fromRight ? -1 : 1);
+  const x = fromRight ? GW + 10 : -70;
+
+  const el = document.createElement('div');
+  el.className = 'worm';
+  el.innerHTML = wormSVG(dir);
+  el.style.left = x + 'px';
+  el.style.top  = y + 'px';
+  // wavy vertical motion for flying worms
+  const waveAmp  = flying ? (10 + Math.random()*15) : 0;
+  const waveFreq = 0.03 + Math.random()*0.02;
+
+  game.appendChild(el);
+  worms.push({ el, x, y, speed, waveAmp, waveFreq, baseY: y, t: 0, fromRight });
+
+  // próximo spawn: fica mais rápido com o score
+  const delay = Math.max(600, 1800 - score * 8);
+  spawnTimeout = setTimeout(spawnWorm, delay);
+}
+
+// ── Loop principal ────────────────────────────────────────────────
+function loop() {
+  if (!running) return;
+
+  // ─ Mover passarinho ─
+  if (keys['ArrowLeft']  || keys['KeyA']) bird.x -= SPEED;
+  if (keys['ArrowRight'] || keys['KeyD']) bird.x += SPEED;
+  if (keys['ArrowUp']    || keys['KeyW']) bird.y -= SPEED;
+  if (keys['ArrowDown']  || keys['KeyS']) bird.y += SPEED;
+
+  // limites da tela
+  bird.x = Math.max(0, Math.min(GW - BIRD_W, bird.x));
+  bird.y = Math.max(0, Math.min(GROUND_Y - BIRD_H + 10, bird.y));
+
+  birdEl.style.left = bird.x + 'px';
+  birdEl.style.top  = bird.y + 'px';
+
+  // inclinação visual conforme movimento vertical
+  const tiltX = keys['ArrowUp'] || keys['KeyW'] ? -18 : keys['ArrowDown'] || keys['KeyS'] ? 12 : 0;
+  const tiltY = keys['ArrowLeft'] || keys['KeyA'] ? 180 : 0; // virar horizontalmente
+  birdEl.style.transform = `scaleX(${tiltY ? -1 : 1}) rotate(${tiltX}deg)`;
+
+  // bater asa animado
+  const t = Date.now() / 300;
+  const wy = 34 + Math.sin(t) * 6;
+  wingEl.setAttribute('cy', wy);
+
+  // ─ Mover minhocas ─
+  for (let i = worms.length - 1; i >= 0; i--) {
+    const w = worms[i];
+    w.x += w.speed;
+    w.t += 1;
+    w.y = w.baseY + Math.sin(w.t * w.waveFreq * Math.PI * 2) * w.waveAmp;
+
+    w.el.style.left = w.x + 'px';
+    w.el.style.top  = w.y + 'px';
+
+    // saiu da tela
+    if (w.x < -80 || w.x > GW + 80) {
+      w.el.remove();
+      worms.splice(i, 1);
+      continue;
+    }
+
+    // ─ Colisão ─
+    if (!invincible && collides(bird, w)) {
+      hit();
+    }
+  }
+
+  animId = requestAnimationFrame(loop);
+}
+
+function collides(bird, w) {
+  // hitbox menor que o sprite para ser mais justo
+  const bx = bird.x + 12, by = bird.y + 10, bw = BIRD_W - 24, bh = BIRD_H - 16;
+  const wx = w.x + 4,     wy = w.y + 8,     ww = 52,           wh = 16;
+  return bx < wx+ww && bx+bw > wx && by < wy+wh && by+bh > wy;
+}
+
+// ── Dano ─────────────────────────────────────────────────────────
+function hit() {
+  lives--;
+  updateHUD();
+  invincible = true;
+
+  // flash vermelho
+  flashEl.style.opacity = '0.4';
+  setTimeout(() => flashEl.style.opacity = '0', 150);
+
+  // penas
+  for (let i = 0; i < 5; i++) {
+    const f = document.createElement('div');
+    f.className = 'feather';
+    f.textContent = '🪶';
+    f.style.left = (bird.x + 20 + Math.random()*20) + 'px';
+    f.style.top  = (bird.y + 10 + Math.random()*20) + 'px';
+    f.style.setProperty('--dx', (Math.random()*60-30)+'px');
+    game.appendChild(f);
+    setTimeout(() => f.remove(), 900);
+  }
+
+  // piscar passarinho
+  let blinks = 0;
+  const blink = setInterval(() => {
+    birdEl.style.opacity = birdEl.style.opacity === '0' ? '1' : '0';
+    if (++blinks >= 8) {
+      clearInterval(blink);
+      birdEl.style.opacity = '1';
+      invincible = false;
+    }
+  }, 120);
+
+  if (lives <= 0) {
+    setTimeout(gameOver, 300);
+  }
+}
+
+// ── Game Over ─────────────────────────────────────────────────────
+function gameOver() {
+  running = false;
+  cancelAnimationFrame(animId);
+  clearTimeout(spawnTimeout);
+  clearInterval(scoreInterval);
+  finalScoreEl.textContent = score;
+  screenOver.style.display = 'flex';
+}
+
+// ── Iniciar jogo ──────────────────────────────────────────────────
+function startGame() {
+  screenStart.style.display = 'none';
+  screenOver.style.display  = 'none';
+  init();
+  running = true;
+
+  // pontuação sobe com o tempo
+  scoreInterval = setInterval(() => {
+    if (!running) return;
+    score++;
+    updateHUD();
+  }, 200);
+
+  spawnWorm();
+  loop();
+  game.focus();
+}
+
+// ── Eventos ────────────────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)) {
+    e.preventDefault();
+  }
+  keys[e.code] = true;
+});
+document.addEventListener('keyup',   e => { keys[e.code] = false; });
+
+document.getElementById('btn-start').addEventListener('click', startGame);
+document.getElementById('btn-restart').addEventListener('click', startGame);
+
+// foco automático para capturar teclas
+game.focus();
+init();
+</script>
+</body>
+</html>
